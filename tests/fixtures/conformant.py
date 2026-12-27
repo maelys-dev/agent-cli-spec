@@ -154,6 +154,12 @@ CATALOG[-1]["outputSchema"] = {"type": "object",
                                "properties": {"changed": {"type": "boolean"}}}
 if BREAK == "expect-without-fingerprint":
     CATALOG[-1]["outputSchema"]["required"].remove("fingerprint")
+# A line after `--` (section 8), which the help keeps when it summarizes the options (section 6).
+CATALOG.append(command("probe", ["probe"], "probe [--cwd PATH] [-- PROGRAM [ARG...]]", "Say what a line would start.",
+                       "read",
+                       [{"name": "PROGRAM", "required": False, "variadic": False, "summary": "Program."},
+                        {"name": "ARG", "required": False, "variadic": True, "summary": "Its arguments."}],
+                       [option("--cwd", "Where it would start.", {"name": "PATH", "type": "path"})]))
 for transaction in ("note.write", "note.commit"):
     next(item for item in CATALOG if item["id"] == transaction)["outputSchema"] = {
         "type": "object", "required": ["mode", "changed"]}
@@ -227,6 +233,34 @@ if BREAK == "output-schema":
 
 def offered(item):
     return BREAK == "hidden-leak" or not item.get("hidden")
+
+
+def help_synopsis(usage):
+    """Section 6: the synopsis a help shows. The whole usage, or with CONFORMANT_HELP=short the optional options
+    summarized: a bracketed group whose first word is an option leaves each alternative for `[options]`."""
+    if os.environ.get("CONFORMANT_HELP") != "short" and BREAK not in ("help-synopsis-drops-separator",
+                                                                  "help-options-after-separator"):
+        return usage
+    alternatives = []
+    for alternative in usage.split(" | "):
+        units, unit, depth = [], "", 0
+        for char in alternative + " ":
+            if char == " " and depth == 0:
+                units.append(unit)
+                unit = ""
+                continue
+            depth += 1 if char == "[" else -1 if char == "]" and depth > 0 else 0
+            unit += char
+        # one defect takes `[-- PROGRAM [ARG...]]` for an option, its first word starting with two dashes
+        option_group = r"\[--" if BREAK == "help-synopsis-drops-separator" else r"\[--[A-Za-z0-9]"
+        dropped = [index for index, item in enumerate(units) if re.match(option_group, item)]
+        kept = [item for index, item in enumerate(units) if index not in dropped]
+        if dropped and BREAK == "help-options-after-separator":
+            kept.append("[options]")  # the other writes the summary last, after `--`, where nothing is an option
+        elif dropped:
+            kept.insert(dropped[0], "[options]")
+        alternatives.append(" ".join(kept))
+    return " | ".join(alternatives)
 
 
 def envelope(command_id, ok, exit_code, payload, compact):
@@ -1071,7 +1105,7 @@ def main(argv):
             text = "".join(f"{by_id[identifier]['usage']}\n" for identifier in family)
         if operands and operands[0] in by_id:
             target = by_id[operands[0]]
-            text = target["usage"] + "\n" + "".join(f"  {item['long']}  {item['summary']}\n"
+            text = help_synopsis(target["usage"]) + "\n" + "".join(f"  {item['long']}  {item['summary']}\n"
                                                  for item in target["input"]["options"] if offered(item))
             if BREAK != "help-examples-missing":
                 text += "".join(f"  {PROGRAM} {' '.join(shlex.quote(word) for word in example['words'])}  "
@@ -1188,6 +1222,9 @@ def main(argv):
             text = "a-word-only-text-mode-offers\n"
     elif identifier == "stamp":
         data, text = {"stamped": True}, "stamped\n"
+    elif identifier == "probe":
+        data = {"program": operands[0] if operands else None, "arguments": operands[1:]}
+        text = " ".join(operands) + "\n"
     else:
         data = {"mode": "apply" if options.get("--apply") else "plan", "changed": False}
         text = f"note: {data['mode']}\n"
