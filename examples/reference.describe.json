@@ -1010,6 +1010,60 @@
       ]
     },
     {
+      "id": "probe",
+      "pattern": [
+        "probe"
+      ],
+      "usage": "probe [--cwd PATH] [-- PROGRAM [ARG...]]",
+      "purpose": "Say what a line would start.",
+      "effect": "read",
+      "outputMode": "json-envelope",
+      "external": false,
+      "hidden": false,
+      "available": true,
+      "input": {
+        "synopsis": "probe [--cwd PATH] [-- PROGRAM [ARG...]]",
+        "operands": [
+          {
+            "name": "PROGRAM",
+            "required": false,
+            "variadic": false,
+            "summary": "Program."
+          },
+          {
+            "name": "ARG",
+            "required": false,
+            "variadic": true,
+            "summary": "Its arguments."
+          }
+        ],
+        "options": [
+          {
+            "long": "--cwd",
+            "required": false,
+            "repeatable": false,
+            "summary": "Where it would start.",
+            "requires": [],
+            "conflictsWith": [],
+            "argument": {
+              "name": "PATH",
+              "type": "path"
+            }
+          }
+        ],
+        "constraints": [],
+        "passthrough": false
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "exitCodes": {
+        "0": "command completed",
+        "1": "execution failed",
+        "2": "valid report with violations"
+      }
+    },
+    {
       "id": "offline",
       "pattern": [
         "offline"

@@ -863,6 +863,71 @@ def shows_words(text: str, words: list[str]) -> bool:
     return True
 
 
+def synopsis_kept(usage: str) -> list[list[str]]:
+    """Section 6: what the help of a command keeps of its synopsis, the words of each alternative. A bracketed group
+    whose first word is an option may be summarized and is left out; everything else stays, `--` and what follows
+    it included, which is no option."""
+    alternatives, kept, unit, depth = [], [], "", 0
+    for char in usage + " ":
+        if char == " " and depth == 0:
+            if unit == "|":
+                alternatives.append(kept)
+                kept = []
+            elif unit and re.match(r"\[--[A-Za-z0-9]", unit) is None:
+                kept.extend(unit.split())
+            unit = ""
+            continue
+        depth += 1 if char == "[" else -1 if char == "]" and depth > 0 else 0
+        unit += char
+    return [words for words in alternatives + [kept] if words]
+
+
+def synopsis_lost(text: str, usage: str) -> list[str]:
+    """The alternatives of a synopsis no line of a text shows with their kept words in their order, `--` and what
+    follows it ending the line: nothing after it is an option, a word that stands for the options least of all."""
+    lines = [line.split() for line in text.splitlines()]
+
+    def shown(words: list[str], line: list[str]) -> bool:
+        end = next((index for index, word in enumerate(words) if word in ("--", "[--")), len(words))
+        tail = words[end:]
+        if tail and line[-len(tail):] != tail:
+            return False
+        rest = iter(line[:len(line) - len(tail)])
+        return all(word in rest for word in words[:end])
+    return [" ".join(words) for words in synopsis_kept(usage) if not any(shown(words, line) for line in lines)]
+
+
+def check_help_synopsis(report: Report, program: Program, commands: list[dict], honours_help: bool) -> None:
+    """Section 6: the help of a command shows its synopsis, whole or with its optional options summarized; the
+    pattern, the operands, the required options and `--` with what follows it stay, for `help COMMAND_ID` as for
+    `--help` after the words of the command."""
+    for command in commands:
+        usage = command.get("usage")
+        if not isinstance(usage, str):
+            continue
+        answer = program.run("help", command["id"], "--format", "json", "--non-interactive")
+        body = envelope(report, f"{command['id']}: help envelope", answer, expect_ok=True)
+        if body is not None:
+            lost = synopsis_lost(str(body["data"].get("text", "")), usage)
+            report.add(f"{command['id']}: help keeps the pattern, the operands, the required options and -- of the synopsis",
+                       not lost, f"no line shows: {lost[:2]}")
+    asked = [command for command in commands if isinstance(command.get("usage"), str) and command.get("available", True)
+             and not command.get("external") and not command.get("input", {}).get("passthrough")]
+    # a line after `--` first, then operands: what a summary of the options is most likely to take with them
+    asked.sort(key=lambda command: (not {"--", "[--"} & set(command["usage"].split()),
+                                    not command.get("input", {}).get("operands")))
+    if not honours_help:
+        report.skip("--help after a command keeps the synopsis", "the program does not give the help of a command for --help")
+        return
+    for command in asked[:3]:
+        answer = program.run(*command["pattern"], "--help", "--format", "json", "--non-interactive")
+        body = envelope(report, f"{command['id']}: --help envelope", answer, expect_ok=True)
+        if body is not None:
+            lost = synopsis_lost(str(body["data"].get("text", "")), command["usage"])
+            report.add(f"{command['id']}: --help keeps the pattern, the operands, the required options and -- of the synopsis",
+                       not lost, f"no line shows: {lost[:2]}")
+
+
 def check_colors(report: Report, program: Program) -> None:
     """Section 5, Colors: --color on the line, then CLICOLOR_FORCE, then NO_COLOR, then TERM=dumb; nothing in JSON
     is colored. A program may color nothing: what is checked is an order, read from what the program does."""
@@ -1774,6 +1839,7 @@ def _run_kit(program: Program, report: Report) -> Report:
     check_failure(report, "help of an unknown identifier fails with INVALID_COMMAND",
                   program.run("help", "kit-no-such-command", "--json"), "INVALID_COMMAND")
     check_help_words(report, program, commands)
+    check_help_synopsis(report, program, commands, honours_help)
     check_patterns(report, program, catalog, commands)
     check_language(report, program, catalog)
     check_globals_before_help(report, program, catalog)
