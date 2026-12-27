@@ -237,7 +237,12 @@ def offered(item):
 
 def help_synopsis(usage):
     """Section 6: the synopsis a help shows. The whole usage, or with CONFORMANT_HELP=short the optional options
-    summarized: a bracketed group whose first word is an option leaves each alternative for `[options]`."""
+    summarized: a bracketed group whose first word is an option leaves each alternative for `[options]`. With
+    CONFORMANT_HELP=folded the line is folded after its second word, its continuation indented deeper."""
+    if os.environ.get("CONFORMANT_HELP") == "folded":
+        first, _, rest = usage.partition(" ")
+        second, _, rest = rest.partition(" ")
+        return f"{first} {second}".rstrip() + (f"\n      {rest}" if rest else "")
     if os.environ.get("CONFORMANT_HELP") != "short" and BREAK not in ("help-synopsis-drops-separator",
                                                                   "help-options-after-separator"):
         return usage
