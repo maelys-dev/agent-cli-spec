@@ -883,18 +883,40 @@ def synopsis_kept(usage: str) -> list[list[str]]:
 
 
 def synopsis_lost(text: str, usage: str) -> list[str]:
-    """The alternatives of a synopsis no line of a text shows with their kept words in their order, `--` and what
-    follows it ending the line: nothing after it is an option, a word that stands for the options least of all."""
-    lines = [line.split() for line in text.splitlines()]
+    """The alternatives of a synopsis a text does not show with their kept words in their order, `--` and what
+    follows it ending the alternative: nothing after it is an option, a word that stands for the options least of
+    all. The layout is the program's: an alternative ends at ` | ` or with its line, and a line may be folded, the
+    lines that continue it indented deeper than it."""
+    raw = text.splitlines()
+    depth = [len(line) - len(line.lstrip()) if line.strip() else -1 for line in raw]
+    spans = []
+    for start, first in enumerate(raw):
+        if depth[start] < 0:
+            continue
+        words = first.split()
+        folded = [words]
+        for index in range(start + 1, len(raw)):
+            if depth[index] <= depth[start]:
+                break
+            words = words + raw[index].split()
+            folded.append(words)  # the line with one more of those that continue it: where a fold ends is not told
+        for words in folded:
+            span = []
+            for word in words + ["|"]:
+                if word == "|":
+                    spans.append(span)
+                    span = []
+                else:
+                    span.append(word)
 
-    def shown(words: list[str], line: list[str]) -> bool:
+    def shown(words: list[str], span: list[str]) -> bool:
         end = next((index for index, word in enumerate(words) if word in ("--", "[--")), len(words))
         tail = words[end:]
-        if tail and line[-len(tail):] != tail:
+        if tail and span[-len(tail):] != tail:
             return False
-        rest = iter(line[:len(line) - len(tail)])
+        rest = iter(span[:len(span) - len(tail)])
         return all(word in rest for word in words[:end])
-    return [" ".join(words) for words in synopsis_kept(usage) if not any(shown(words, line) for line in lines)]
+    return [" ".join(words) for words in synopsis_kept(usage) if not any(shown(words, span) for span in spans)]
 
 
 def check_help_synopsis(report: Report, program: Program, commands: list[dict], honours_help: bool) -> None:

@@ -643,15 +643,18 @@ not have for one, names the command it resolved, as any failure does. A
 and 9).
 
 The text of the help of a command, for `help COMMAND_ID` as for `--help`
-after its words, shows the synopsis of that command, each alternative on one
-line: whole, or with its optional options summarized. An optional option is
+after its words, shows the synopsis of that command, whole or with its
+optional options summarized. An optional option is
 a bracketed group whose first word is an option (`[--cwd PATH]`,
 `[--lenient|--strict]`); such groups may leave the line for a word that
 stands for them (`[options]`), whose spelling is the implementation's, and
 its place too, before `--` when the synopsis has one: nothing after it is
 an option. Everything else stays as `usage` writes it and in its order: the
 words of the pattern, the operands, the required options, and `--` with
-what follows it, which ends the line. `create [--cwd PATH] [--
+what follows it, which ends the alternative. How the synopsis is laid out is
+the implementation's as well: an alternative ends at ` | ` or with its line,
+and a line too long for the page may be folded, the lines that continue it
+indented deeper than it. `create [--cwd PATH] [--
 PROGRAM [ARG...]]` is shown as written or as `create [options] [-- PROGRAM
 [ARG...]]`, never as `create [options]`: where the line of another program
 goes is what a person asks the help. The synopsis says nothing of what the
