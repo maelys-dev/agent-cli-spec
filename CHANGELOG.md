@@ -47,6 +47,8 @@ where the program and its arguments go. cx asked for it.
   words; the fixture gains `probe`, which takes a line after `--`, a form
   that summarizes its options and one that folds the line
   (`CONFORMANT_HELP=short`, `folded`), and two defects that prove the check.
+- Adopts maelys-release v0.73.0: two pinned workflows and the managed texts,
+  nothing asked of this repository.
 
 ## 2.23.0 — 2026-10-29
 

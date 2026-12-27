@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    uses: maelys-dev/maelys-release/.github/workflows/check-product.yml@4421ebbdb72ddd4bd86f62775a9c3fc6c1c5c06c # v0.66.0
+    uses: maelys-dev/maelys-release/.github/workflows/check-product.yml@7df97d7fd9509aee8a547cb38cf0a1daa008ef08 # v0.73.0
     with:
       product: agent-cli-spec
       sanitizer_command: ''   # no compiled code here
